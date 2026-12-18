@@ -1,6 +1,6 @@
+from data.rag_eval_cases import RAG_EVALUATION_CASES
 from invoice_buddy.rag import search_invoice_text
 from invoice_buddy.rag_evaluation import evaluate_retrieval
-from data.rag_eval_cases import RAG_EVALUATION_CASES
 
 
 def retrieve(query: str):

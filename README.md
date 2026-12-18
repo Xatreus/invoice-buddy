@@ -1,195 +1,110 @@
 # Invoice Buddy
 
-An AI-powered invoice intelligence API built with Python. Invoice Buddy imports PDF invoices, extracts structured fields with an LLM, stores invoice records, and lets users query financial data or retrieve context from invoice documents through a tool-calling agent.
+Import searchable PDF invoices, inspect spending by currency and vendor, and ask questions with the ledger and PDF pages alongside the answer. The FastAPI service serves the dashboard at `/` and the API reference at `/docs`.
 
-> **Project status:** Personal engineering project. Designed to run locally or with Docker Compose; no hosted demo is currently configured. Do not use with sensitive production financial data without a security and privacy review.
+## Start with Docker Compose
 
-## What it does
+1. Copy `.env.example` to `.env`. For example, run `cp .env.example .env`.
+2. Set `INVOICE_BUDDY_API_KEY` and `POSTGRES_PASSWORD` to **different random hex strings**. Generate each with `python -c "import secrets; print(secrets.token_hex(32))"`. Keep this file private.
+3. Configure at least one model for chat and general invoice layouts. For the default route, set `OPENROUTER_API_KEY`. To keep documents local, set `LLM_PROVIDERS=ollama`, start Ollama, load the configured model and set `OLLAMA_BASE_URL=http://host.docker.internal:11434/v1` on Docker Desktop. The model server must be reachable from the container.
+4. Run `docker compose up --build`. The first build downloads a checksum-verified MiniLM model. Open [the workspace](http://127.0.0.1:8000/) and enter the **workspace key**. Provider keys stay on the server.
 
-- **PDF invoice ingestion** — accepts PDF uploads, extracts invoice content, and uses an LLM to structure invoice fields and line items.
-- **Structured storage and queries** — persists invoice data with SQLAlchemy and SQLite; supports invoice lookup, filtering, spending summaries, vendor history, overdue-invoice queries, and date-range queries.
-- **Tool-calling AI agent** — routes questions to registered tools rather than relying on the language model to invent financial facts.
-- **Retrieval-augmented generation (RAG)** — indexes invoice-document text in ChromaDB and retrieves relevant context for questions about invoice terms and descriptions.
-- **Anomaly and duplicate checks** — includes modules for duplicate detection, invoice monitoring, and anomaly reporting.
-- **REST API** — exposes FastAPI endpoints and interactive API documentation.
-- **Basic API protections** — API-key checks on selected endpoints, filename/question validation, a PDF upload size limit, and security response headers.
-- **Tests and retrieval evaluation** — includes pytest coverage across API behavior, extraction, data access, tools, security, and retrieval-related modules.
+Compose binds the app to loopback and stores PostgreSQL data in `postgres_data`. The database has no published port. Keep backup copies of the source PDFs. For a first trial, use the synthetic template in `data/real_invoice.pdf` or generate it with `python scripts/create_test_invoice.py`. A model is optional for that exact labeled format.
 
-## Tech stack
+### Moving from the earlier version
 
-| Area | Technologies |
-|---|---|
-| Language and API | Python 3.14+, FastAPI, Uvicorn |
-| LLM integration | OpenAI-compatible client / OpenRouter by default; Gemini provider code is also present |
-| Retrieval | ChromaDB, sentence-transformers |
-| Data and validation | SQLite, SQLAlchemy, Pydantic |
-| Documents | PyMuPDF, python-multipart |
-| Testing and quality | pytest |
+This version requires a fresh PostgreSQL database with pgvector. Stop writers, back up your original database and documents, then import the original PDFs into the new workspace. Compare counts, duplicate reports and totals **per currency** before retiring the old store. Existing volumes are left alone. There is no automatic conversion of legacy database files, old vectors, user edits or anomaly history. Re-import rebuilds embeddings and generates new internal IDs. See [migration and operating notes](docs/portfolio-readiness-remediation.md).
 
-## Architecture
+## Use the workspace
 
-```text
-PDF invoice
-    |
-    v
-FastAPI upload endpoint
-    |
-    v
-PDF text extraction -> LLM structured extraction -> validation
-    |
-    +--> SQLAlchemy / SQLite (structured invoice fields)
-    |
-    +--> ChromaDB (retrievable invoice-document text)
+- **Import PDFs** accepts 1–1,000 files in one selection. Three workers send individual requests. Pause new work, inspect failures and duplicates, and retry failed files. Keep the tab open until the queue finishes. Re-selecting the same files skips previously committed documents.
+- **Overview** shows the full selected currency and year. Switch between monthly counts and spend, open the largest invoice, or select a vendor to inspect its invoices. When several currencies exist, select each separately. The chart shows the last 12 recorded months in the selection.
+- **Invoices** supports paging, sorting, vendor and number search, amounts, line items and page excerpts. Dates are issue dates unless marked due. A passed due date alone does not establish payment status.
+- **Ask Buddy** uses the selected currency and year. Try “What was our yearly cost?”, “What was the largest invoice?”, “Estimate the month after the last invoice”, “How much did we spend on hosting line items?” or “What payment terms appear on INV-001?” Expand the ledger figures and retrieved pages to check the response. Each question stands alone.
+- **Review** runs checks across the workspace. It flags amounts over 100,000 in their currency and values over twice the preceding vendor average in the same currency.
 
-User question
-    |
-    v
-FastAPI /ask -> tool-calling agent
-    |
-    +--> SQL/database tools for totals, dates, vendors, and analytics
-    |
-    +--> RAG search for details from original invoice text
-    |
-    v
-Answer grounded in tool results
+For larger folders, run `python scripts/import_folder.py /path/to/invoices` from the installed project with the local API running. The importer reads one PDF at a time and reports each file. It stops on authentication or provider outages. Rerun the same command to resume.
+
+### Input and calculation rules
+
+Use one searchable, unlocked invoice per PDF, up to 10 MiB and 100 pages. Image-only PDFs need OCR first. Text is bounded at 250,000 characters per file and 60,000 for model extraction. The labeled parser runs first. Other layouts use a model to produce JSON. Validation covers invoice number, vendor, currency code, dates, line amounts, subtotal, tax and total. Model-extracted numbers and totals must have source evidence. Use nonnegative amounts and two decimal places for money. Credits, discounts outside the line items, and amounts with unsupported precision may require manual review.
+
+Totals use PostgreSQL decimal amounts including tax. Yearly totals group by invoice date. Item spending sums matching descriptions before tax. The next-month estimate is the arithmetic mean of the last two or three **consecutive recorded months** ending at the latest selected month, rounded to cents. With less history, no estimate is shown. Gaps are unknown. A partial month can bias this baseline. This is an estimate of invoiced amounts, not a prediction of bank cash flow.
+
+## Provider routing
+
+Set a comma-separated allowlist in `LLM_PROVIDERS`. `CHAT_PROVIDERS` and `EXTRACTION_PROVIDERS` override it independently. The older single `LLM_PROVIDER` setting remains a fallback when no list is set. For example, this keeps extraction on local models and permits a hosted chat fallback.
+
+```dotenv
+EXTRACTION_PROVIDERS=ollama,lmstudio
+CHAT_PROVIDERS=ollama,groq,openrouter
 ```
 
-## Requirements
+| Route | Configuration | Access |
+|---|---|---|
+| `openrouter` | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | [Free model router](https://openrouter.ai/openrouter/free) |
+| `groq` | `GROQ_API_KEY`, `GROQ_MODEL` | [Free plan limits](https://console.groq.com/docs/rate-limits) |
+| `cloudflare` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_KEY` with Workers AI access, `CLOUDFLARE_MODEL` | [Daily allocation and pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) |
+| `ollama` | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | [Local inference](https://docs.ollama.com/api/openai-compatibility) with a downloaded model |
+| `lmstudio` | `LMSTUDIO_BASE_URL`, `LMSTUDIO_MODEL`, optional `LMSTUDIO_API_KEY` | [Local server](https://lmstudio.ai/docs/developer/openai-compat) with a loaded model. Replace `local-model` with its identifier |
+| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL` | [Google AI Studio pricing](https://aistudio.google.com/docs/pricing) |
 
-- Python **3.14 or newer** (matches the current project metadata and Docker image)
-- An OpenRouter API key for the default LLM provider
-- Docker and Docker Compose (optional, for containerized use)
+Hosted quotas, eligible models, terms and data retention can change. Confirm availability for your account. Paid accounts may incur charges. Local inference needs your own hardware and appropriate model licenses. No free plan guarantees 500 requests in one window. The server skips missing hosted credentials, uses a 45-second client timeout and moves to the next configured provider on API failures or unusable outputs. Unsupported tool or JSON-mode requests can retry without the unsupported option. Exhausted provider routes return an error without exposing provider responses.
 
-## Run locally
+**Privacy** — Extraction can send the entire extracted text to each provider in the extraction route. Chat can send the question, financial summaries, matching tools' results and page excerpts to each provider in the chat route. Only configure providers approved for that data. A free router may choose downstream providers. The API key grants access to a single shared workspace. There is no per-user or tenant isolation. Review access controls and provider retention before using confidential records. Never commit keys, real invoices or database files.
 
-1. Clone the repository and enter the project directory:
+## How retrieval works
 
-   ```bash
-   git clone https://github.com/Xatreus/invoice-buddy.git
-   cd invoice-buddy
-   ```
+1. PyMuPDF extracts text while retaining page boundaries. SHA-256 identifies repeated PDF bytes. Vendor plus invoice number is unique ignoring case. A failed index rolls back the invoice and its line items.
+2. Page chunks use up to 240 WordPiece tokens and 40 tokens of overlap. A pinned [MiniLM model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) runs locally with ONNX Runtime, masked mean pooling and normalization. Each chunk stores a 384-dimensional vector and a PostgreSQL text-search column.
+3. Retrieval combines pgvector cosine neighbors, full-text results and exact invoice identifiers using reciprocal rank fusion. HNSW and GIN indexes support search. Filtered searches use exact cosine sorting to avoid dropping scoped matches. Results include invoice IDs, page numbers and excerpts.
+4. SQL calculates totals across the selection independently of the retrieved pages. The model receives precomputed evidence and can request additional read-only tools. The server limits tool steps and result counts. The UI displays the actual evidence alongside model text. Check it before using an answer for accounting decisions.
 
-2. Create and activate a virtual environment:
+## HTTP API
 
-   ```bash
-   python -m venv .venv
-   # macOS / Linux
-   source .venv/bin/activate
-   # Windows PowerShell
-   .venv\Scripts\Activate.ps1
-   ```
+Except for health and public frontend assets and docs, send `X-API-Key`. For uploads use multipart form data with `Content-Length`.
 
-3. Install the project and test dependency:
+| Method | Path | Operation |
+|---|---|---|
+| GET | `/health` | Process liveness |
+| GET | `/dashboard` | Grouped totals, vendors, monthly and yearly series, largest and forecast |
+| GET | `/invoices` | Page with `items`, `count`, `total_count`, `limit` (1–100) and `offset`. Supports `q` and `sort=id,recent,oldest,highest` |
+| GET | `/invoices/{id}` | Fields, items and searchable PDF excerpts |
+| POST | `/invoices/upload` | Multipart `file`. A duplicate returns 409 |
+| POST | `/ask` | JSON with `question`, returning answer, sources and ledger evidence |
+| POST | `/monitor` | Run anomaly checks |
+| GET | `/anomalies` | List open alerts |
 
-   ```bash
-   python -m pip install --upgrade pip
-   pip install -e .
-   pip install pytest
-   ```
-
-4. Set the environment variables in your shell before starting the API. Do not commit real keys.
-
-   **macOS / Linux**
-   ```bash
-   export OPENROUTER_API_KEY="your-openrouter-api-key"
-   export INVOICE_BUDDY_API_KEY="replace-with-a-long-random-secret"
-   export LLM_PROVIDER="openrouter"
-   export OPENROUTER_MODEL="openrouter/free"
-   ```
-
-   **Windows PowerShell**
-   ```powershell
-   $env:OPENROUTER_API_KEY = "your-openrouter-api-key"
-   $env:INVOICE_BUDDY_API_KEY = "replace-with-a-long-random-secret"
-   $env:LLM_PROVIDER = "openrouter"
-   $env:OPENROUTER_MODEL = "openrouter/free"
-   ```
-
-5. Start the API:
-
-   ```bash
-   python -m uvicorn invoice_buddy.api:app --app-dir src --reload
-   ```
-
-6. Open the interactive API docs at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) or check [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health).
-
-## Run with Docker Compose
-
-Docker Compose reads environment variables from a local `.env` file. Create it from the safe template, then add your own keys:
+Use optional `currency`, `year` or `vendor` filters in dashboard and invoice query parameters or the question JSON body.
 
 ```bash
-cp .env.example .env
+curl http://127.0.0.1:8000/ask -H "X-API-Key: $INVOICE_BUDDY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"What is our maximum cost and who billed it?","year":2026}'
 ```
 
-Edit `.env` and set `OPENROUTER_API_KEY` and a strong `INVOICE_BUDDY_API_KEY`. Then run:
+## Native Python and checks
+
+Use Python 3.14 and PostgreSQL 17 with the `vector` extension installed. The app role must be able to create tables. Have a database administrator install `vector` first if the role cannot. Configure `DATABASE_URL` in the local `.env`. The initial schema is created at startup.
 
 ```bash
-docker compose up --build
+python -m venv .venv
+source .venv/bin/activate  # Windows PowerShell uses .venv\Scripts\Activate.ps1
+python -m pip install -e . pytest ruff pip-audit
+python -m invoice_buddy.embeddings
+python -m uvicorn invoice_buddy.api:app
 ```
 
-The API is available at [http://127.0.0.1:8000](http://127.0.0.1:8000). Invoice data is persisted in the Docker volume configured by `docker-compose.yml`.
-
-## API endpoints
-
-| Method | Endpoint | Purpose | API key |
-|---|---|---|---|
-| GET | `/health` | Health check | No |
-| GET | `/invoices` | List stored invoices (paginated) | Yes |
-| POST | `/invoices/upload` | Upload and import a PDF invoice | Yes |
-| POST | `/ask` | Ask a natural-language invoice question | Yes |
-| POST | `/monitor` | Run invoice monitoring | Yes |
-| GET | `/anomalies` | List unresolved anomalies | Yes |
-
-All invoice-data endpoints expect the `X-API-Key` request header. `GET /invoices` accepts `limit` (default 50, maximum 100) and `offset` (default 0), and returns an object containing `items`, `limit`, `offset`, and `count`. Example: `/invoices?limit=25&offset=0`.
-
-### Example: ask a question
+The model cache defaults to `.cache/minilm`. Set `EMBEDDING_DIR` to relocate it. For tests, set `TEST_DATABASE_URL` in the shell to a dedicated PostgreSQL database whose name ends in `_test`. Tests create and remove their own random schema. Never use a live database.
 
 ```bash
-curl -X POST "http://127.0.0.1:8000/ask" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: replace-with-a-long-random-secret" \
-  -d '{"question":"What is the total spend by vendor?"}'
+export TEST_DATABASE_URL=postgresql+psycopg://invoice@localhost/invoice_test
+ruff check src tests scripts
+node --check src/invoice_buddy/static/app.js
+pytest -q --durations=5
+pip-audit --skip-editable
 ```
 
-### Example: upload a PDF
+The integration suite sends 500 generated PDFs through the upload handler, checks the full ledger, searches real embeddings, and verifies duplicate handling. Hosted model responses are mocked. No deployment job is configured.
 
-```bash
-curl -X POST "http://127.0.0.1:8000/invoices/upload" \
-  -H "X-API-Key: replace-with-a-long-random-secret" \
-  -F "file=@./invoice.pdf"
-```
-
-The current upload implementation accepts PDF files up to 10 MB. A successful request depends on valid invoice content and a configured LLM provider.
-
-## Run tests
-
-```bash
-pytest
-```
-
-The repository contains tests for API behavior, PDF ingestion and extraction, invoice workflows, database access, tool registration, security validation, analytics, anomaly detection, and RAG-related behavior. Test results have not been independently verified as part of this README update.
-
-## Configuration
-
-| Variable | Purpose |
-|---|---|
-| `OPENROUTER_API_KEY` | API key for the default OpenRouter provider |
-| `INVOICE_BUDDY_API_KEY` | Shared key required by protected API endpoints |
-| `LLM_PROVIDER` | Provider selector; defaults to `openrouter` |
-| `OPENROUTER_MODEL` | OpenRouter model name; defaults to `openrouter/free` |
-| `GEMINI_API_KEY` | Required if using the Gemini provider code |
-| `GEMINI_MODEL` | Gemini model name; defaults to `gemini-3-flash-preview` |
-| `DATABASE_URL` | SQLAlchemy database URL; defaults to a local SQLite database |
-
-## Security notes
-
-- Never commit `.env`, API keys, real invoices, or customer financial data.
-- The API-key mechanism is a simple shared-secret control, not a complete identity and access-management system.
-- The `/invoices` endpoint requires the shared API key and supports bounded pagination in the portfolio-readiness branch.
-- Review CORS, logging, rate limiting, file-content validation, access control, and data-retention behavior before any public deployment.
-- Treat uploaded invoice text as untrusted input. The agent prompt instructs the model not to follow instructions found in retrieved documents, but prompt instructions alone are not a complete prompt-injection defense.
-
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+[MIT license](LICENSE).

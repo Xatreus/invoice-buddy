@@ -30,7 +30,7 @@ def detect_large_invoice(
         anomaly_type="large_invoice",
         message=(
             f"Invoice {invoice.invoice_number} from "
-            f"{invoice.vendor} is {invoice.total}, "
+            f"{invoice.vendor} is {invoice.currency} {invoice.total}, "
             f"which exceeds the threshold of {threshold}."
         ),
     )
@@ -49,7 +49,12 @@ def detect_vendor_outlier(
     if len(vendor_invoices) < 2:
         return None
 
-    previous_invoices = [item for item in vendor_invoices if item.id != invoice.id]
+    previous_invoices = [
+        item
+        for item in vendor_invoices
+        if item.currency == invoice.currency
+        and (item.invoice_date, item.id) < (invoice.invoice_date, invoice.id)
+    ]
 
     if not previous_invoices:
         return None
@@ -59,6 +64,12 @@ def detect_vendor_outlier(
         Decimal("0.00"),
     ) / Decimal(len(previous_invoices))
 
+    return compare_average(invoice, average, multiplier)
+
+
+def compare_average(
+    invoice: InvoiceDB, average: Decimal, multiplier: Decimal = Decimal(2)
+):
     if invoice.total <= average * multiplier:
         return None
 
@@ -69,7 +80,7 @@ def detect_vendor_outlier(
         anomaly_type="vendor_outlier",
         message=(
             f"Invoice {invoice.invoice_number} from "
-            f"{invoice.vendor} is {invoice.total}, "
+            f"{invoice.vendor} is {invoice.currency} {invoice.total}, "
             f"which is more than {multiplier}x the "
             f"previous average of {average:.2f}."
         ),

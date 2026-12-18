@@ -1,7 +1,20 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    Boolean,
+    Computed,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from invoice_buddy.database import Base
@@ -17,7 +30,6 @@ class InvoiceDB(Base):
 
     invoice_number: Mapped[str] = mapped_column(
         String(100),
-        unique=True,
         index=True,
     )
 
@@ -33,7 +45,7 @@ class InvoiceDB(Base):
         index=True,
     )
 
-    invoice_date: Mapped[date] = mapped_column(Date)
+    invoice_date: Mapped[date] = mapped_column(Date, index=True)
 
     due_date: Mapped[date | None] = mapped_column(
         Date,
@@ -45,18 +57,18 @@ class InvoiceDB(Base):
     )
 
     subtotal: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2),
+        Numeric(18, 2),
     )
 
     tax: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2),
+        Numeric(18, 2),
     )
 
     total: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2),
+        Numeric(18, 2),
     )
 
-    line_items: Mapped[list["LineItemDB"]] = relationship(
+    line_items: Mapped[list[LineItemDB]] = relationship(
         back_populates="invoice",
         cascade="all, delete-orphan",
     )
@@ -71,27 +83,25 @@ class LineItemDB(Base):
     )
 
     invoice_id: Mapped[int] = mapped_column(
-        ForeignKey("invoices.id"),
+        ForeignKey("invoices.id", ondelete="CASCADE"),
         index=True,
     )
 
-    description: Mapped[str] = mapped_column(
-        String(255),
-    )
+    description: Mapped[str] = mapped_column(Text)
 
     quantity: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2),
+        Numeric(18, 6),
     )
 
     unit_price: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2),
+        Numeric(18, 6),
     )
 
     amount: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2),
+        Numeric(18, 2),
     )
 
-    invoice: Mapped["InvoiceDB"] = relationship(
+    invoice: Mapped[InvoiceDB] = relationship(
         back_populates="line_items",
     )
 
@@ -105,7 +115,7 @@ class InvoiceAnomalyDB(Base):
     )
 
     invoice_id: Mapped[int] = mapped_column(
-        ForeignKey("invoices.id"),
+        ForeignKey("invoices.id", ondelete="CASCADE"),
         index=True,
     )
 
@@ -133,4 +143,37 @@ class InvoiceAnomalyDB(Base):
         index=True,
     )
 
-    invoice: Mapped["InvoiceDB"] = relationship()
+    invoice: Mapped[InvoiceDB] = relationship()
+
+
+Index(
+    "uq_invoice_vendor_number",
+    func.lower(InvoiceDB.vendor),
+    func.lower(InvoiceDB.invoice_number),
+    unique=True,
+)
+
+
+class InvoiceChunk(Base):
+    __tablename__ = "invoice_chunks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    invoice_id: Mapped[int] = mapped_column(
+        ForeignKey("invoices.id", ondelete="CASCADE")
+    )
+    chunk_index: Mapped[int]
+    page: Mapped[int]
+    content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(384))
+    keywords = mapped_column(
+        TSVECTOR, Computed("to_tsvector('english', content)", persisted=True)
+    )
+    __table_args__ = (
+        Index("uq_chunk_position", "invoice_id", "chunk_index", unique=True),
+        Index("ix_chunks_keywords", "keywords", postgresql_using="gin"),
+        Index(
+            "ix_chunks_cosine",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )

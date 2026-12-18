@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Invoice Buddy</title>
+    <link rel="icon" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/static/app.css" />
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body>
+    <section id="gate">
+      <div class="login">
+        <div class="brand">
+          <img src="/static/mark.svg" alt="" />Invoice Buddy
+        </div>
+        <form id="signin">
+          <h1>Open your workspace</h1>
+          <p>
+            Enter your Invoice Buddy API key to access invoices, spending
+            reports and your AI assistant.
+          </p>
+          <label for="key">Workspace API key</label>
+          <input
+            id="key"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Enter API key"
+            required
+          />
+          <button class="primary" type="submit">
+            Continue <i data-icon="arrow"></i>
+          </button>
+          <small
+            ><i data-icon="lock"></i> Your key stays in memory until you lock or
+            reload.</small
+          >
+          <p class="error" id="signError" role="alert"></p>
+        </form>
+      </div>
+      <div class="illustration" aria-hidden="true">
+        <div class="ring"></div>
+        <div class="paper">
+          <i data-icon="file"></i><b>Invoice</b>
+          <div></div>
+          <div></div>
+          <div></div>
+          <div></div>
+        </div>
+        <div class="mini">
+          <i data-icon="chart"></i> Spending trends
+          <svg viewBox="0 0 250 88">
+            <path
+              d="M0 74Q30 68 48 46T97 48T150 34T194 31T245 6V88H0Z"
+              fill="#edf3ff"
+            />
+            <path
+              d="M0 74Q30 68 48 46T97 48T150 34T194 31T245 6"
+              fill="none"
+              stroke="#275cf2"
+              stroke-width="4"
+            />
+          </svg>
+        </div>
+      </div>
+    </section>
+    <div id="workspace" hidden>
+      <aside>
+        <div class="brand">
+          <img src="/static/mark.svg" alt="" />Invoice Buddy
+        </div>
+        <nav aria-label="Workspace">
+          <button data-page="overview"><i data-icon="grid"></i>Overview</button>
+          <button data-page="invoices"><i data-icon="file"></i>Invoices</button>
+          <button data-page="assistant">
+            <i data-icon="stars"></i>Ask Buddy
+          </button>
+          <button data-page="review"><i data-icon="alert"></i>Review</button>
+        </nav>
+        <div class="bottom">
+          <button id="lock"><i data-icon="lock"></i>Lock workspace</button>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <h1 id="heading">Overview</h1>
+          <div class="actions">
+            <select aria-label="Currency" id="currency"></select>
+            <select aria-label="Year" id="year"></select>
+            <button class="primary" id="upload">
+              <i data-icon="plus"></i><span>Import PDFs</span>
+            </button>
+          </div>
+        </header>
+        <p role="alert" class="error" id="error"></p>
+        <section id="overview">
+          <div id="metrics"></div>
+          <div id="panels">
+            <article class="trend">
+              <div class="row">
+                <h2>Spending trend</h2>
+                <div class="switch">
+                  <button id="amount" aria-pressed="true">Spend</button
+                  ><button id="volume" aria-pressed="false">Count</button>
+                </div>
+              </div>
+              <div id="chart"></div>
+            </article>
+            <article>
+              <div class="row">
+                <h2>Top vendors</h2>
+                <span id="vendorCount"></span>
+              </div>
+              <div id="vendors"></div>
+            </article>
+          </div>
+          <div id="empty" hidden></div>
+        </section>
+        <article id="ledger">
+          <div class="row">
+            <h2 id="listTitle">Recent invoices</h2>
+            <button class="link" id="all">
+              View all <i data-icon="arrow"></i>
+            </button>
+            <div class="actions" id="tools">
+              <input
+                id="query"
+                type="search"
+                aria-label="Find invoice or vendor"
+                placeholder="Search vendor or invoice"
+                maxlength="255"
+              />
+              <select aria-label="Sort invoices" id="sort">
+                <option value="recent">Latest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="highest">Highest amount</option>
+              </select>
+            </div>
+          </div>
+          <button id="selection" class="chip" hidden></button>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th>Invoice</th>
+                  <th>Issue date</th>
+                  <th>Due date</th>
+                  <th>Amount</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="row" id="pager">
+            <span id="range"></span>
+            <div class="actions">
+              <button id="back">Previous</button><button id="next">Next</button>
+            </div>
+          </div>
+        </article>
+        <section id="assistant" hidden>
+          <article id="chat">
+            <div id="conversation" aria-live="polite"></div>
+            <div id="prompts"></div>
+            <form id="ask">
+              <input
+                aria-label="Ask about invoices"
+                id="question"
+                placeholder="Ask about spend, vendors or PDF terms…"
+                maxlength="2000"
+                required
+              /><button class="primary" aria-label="Send question">
+                <i data-icon="arrow"></i>
+              </button>
+            </form>
+            <small id="scope"></small>
+          </article>
+        </section>
+        <article id="review" hidden>
+          <div class="row">
+            <h2>Unresolved alerts</h2>
+            <button id="scan">Run checks</button>
+          </div>
+          <p>
+            Review unusually large invoices and changes in vendor charges across
+            all years and currencies.
+          </p>
+          <div id="alerts"></div>
+        </article>
+      </main>
+    </div>
+    <dialog id="modal" aria-labelledby="title">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button class="close" aria-label="Close">
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <div id="detail"></div>
+    </dialog>
+    <dialog id="imports" aria-labelledby="importTitle">
+      <div class="row">
+        <h2 id="importTitle">Import PDF invoices</h2>
+        <button class="close" aria-label="Close">
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <button id="drop">
+        <i data-icon="upload"></i><b>Choose PDFs or drop them here</b
+        ><span>Up to 1,000 files at once · 10 MB per PDF</span>
+      </button>
+      <input
+        id="files"
+        type="file"
+        multiple
+        accept="application/pdf,.pdf"
+        hidden
+      />
+      <p>
+        Use one searchable invoice per PDF. Keep this tab open while importing.
+        Files that need AI extraction go to your configured providers.
+      </p>
+      <div id="progress" hidden>
+        <progress id="bar"></progress>
+        <div id="status" role="status"></div>
+        <div class="actions">
+          <button id="pause">Pause</button
+          ><button id="retry">Retry failures</button>
+        </div>
+        <div id="issues"></div>
+      </div>
+      <p class="error" id="uploadError" role="alert"></p>
+    </dialog>
+  </body>
+</html>

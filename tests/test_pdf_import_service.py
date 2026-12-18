@@ -1,30 +1,11 @@
 from datetime import date
 from decimal import Decimal
 
-import fitz
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+import pymupdf as fitz
 
-from invoice_buddy.database import init_db
+from invoice_buddy.database import SessionLocal as session_factory
 from invoice_buddy.pdf_import_service import import_invoice_from_pdf
 from invoice_buddy.repositories import get_invoice_by_number
-
-
-def create_test_database():
-    test_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    test_session_factory = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(test_engine)
-
-    return test_engine, test_session_factory
 
 
 def create_invoice_pdf(file_path):
@@ -57,7 +38,6 @@ def create_invoice_pdf(file_path):
 
 
 def test_import_invoice_from_pdf(tmp_path, monkeypatch):
-    _, session_factory = create_test_database()
 
     pdf_path = tmp_path / "invoice.pdf"
 

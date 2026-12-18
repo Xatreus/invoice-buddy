@@ -12,6 +12,8 @@ def create_anomaly_if_missing(
     anomaly_type: str,
     severity: str,
     message: str,
+    *,
+    commit: bool = True,
 ) -> InvoiceAnomalyDB:
     statement = select(InvoiceAnomalyDB).where(
         InvoiceAnomalyDB.invoice_id == invoice_id,
@@ -34,8 +36,11 @@ def create_anomaly_if_missing(
     )
 
     session.add(anomaly)
-    session.commit()
-    session.refresh(anomaly)
+    if commit:
+        session.commit()
+        session.refresh(anomaly)
+    else:
+        session.flush()
 
     return anomaly
 

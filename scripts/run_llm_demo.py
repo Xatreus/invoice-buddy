@@ -1,6 +1,5 @@
 from invoice_buddy.llm_extraction import extract_invoice_with_llm
 
-
 invoice_text = """Invoice Number: LLM-REAL-001
 Vendor: ACME Supplies
 Invoice Date: 2026-09-21
@@ -22,7 +21,7 @@ Amount: 2000.00
 """
 
 
-print("Sending invoice to GPT-OSS-20B...")
+print("Sending invoice to the configured extraction provider...")
 
 invoice = extract_invoice_with_llm(invoice_text)
 

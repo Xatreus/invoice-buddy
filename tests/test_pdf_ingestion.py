@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 from invoice_buddy.pdf_ingestion import extract_text_from_pdf
 

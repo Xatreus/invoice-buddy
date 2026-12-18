@@ -1,7 +1,6 @@
 from invoice_buddy.database import SessionLocal, init_db
 from invoice_buddy.pdf_import_service import import_invoice_from_pdf
 
-
 init_db()
 
 with SessionLocal() as session:

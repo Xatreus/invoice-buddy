@@ -1,34 +1,13 @@
 from datetime import date
 from decimal import Decimal
 
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from invoice_buddy.database import init_db
+from invoice_buddy.database import SessionLocal as session_factory
 from invoice_buddy.db_models import InvoiceDB
 from invoice_buddy.duplicate_detection import find_duplicate_invoice
 
 
-def create_test_session():
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    session_factory = sessionmaker(
-        bind=engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(engine)
-
-    return session_factory()
-
-
 def test_find_duplicate_invoice():
-    session = create_test_session()
+    session = session_factory()
 
     invoice = InvoiceDB(
         invoice_number="DUP-001",
@@ -56,7 +35,7 @@ def test_find_duplicate_invoice():
 
 
 def test_find_duplicate_invoice_returns_none():
-    session = create_test_session()
+    session = session_factory()
 
     result = find_duplicate_invoice(
         session,

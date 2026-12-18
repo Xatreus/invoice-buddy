@@ -5,7 +5,6 @@ from invoice_buddy.rag import (
     search_invoice_text,
 )
 
-
 MAX_RAG_RESULTS = 10
 
 
@@ -14,7 +13,6 @@ def search_invoice_knowledge(
     query: str,
     n_results: int = 5,
 ) -> str:
-    del session
 
     query = query.strip()
 
@@ -30,6 +28,7 @@ def search_invoice_knowledge(
     results = search_invoice_text(
         query=query,
         n_results=n_results,
+        session=session,
     )
 
     formatted_results = format_search_results(results)

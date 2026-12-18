@@ -13,38 +13,39 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14"]
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: invoice_test
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d invoice_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:test-only@127.0.0.1:5432/invoice_test
+      INVOICE_BUDDY_API_KEY: ci-test-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.14"
           cache: pip
       - name: Install project and test tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e .
-          python -m pip install pytest ruff pip-audit
-      - name: Lint
-        run: ruff check --select E9,F63,F7,F82 src tests
-      - name: Test
-        env:
-          INVOICE_BUDDY_API_KEY: ci-test-key
-          LLM_PROVIDER: openrouter
-          OPENROUTER_API_KEY: ci-placeholder-key
-        run: pytest -q
-      # The current ChromaDB release is reported affected by these advisories,
-      # and the advisory database reports no fixed release. These exceptions are
-      # explicit and must be removed once a patched release is available.
-      # Invoice Buddy uses ChromaDB as a local embedded vector store; do not
-      # expose a ChromaDB server endpoint to untrusted networks.
+          python -m pip install -e . pytest ruff pip-audit
+          python -m pip check
+      - name: Lint and check frontend
+        run: |
+          ruff check src tests scripts
+          node --check src/invoice_buddy/static/app.js
+      - name: Verify pinned embedding model
+        run: python -m invoice_buddy.embeddings
+      - name: Test against PostgreSQL, including 500 PDFs
+        run: pytest -q --durations=5
       - name: Audit installed dependencies
-        run: >-
-          pip-audit --skip-editable
-          --ignore-vuln PYSEC-2026-311
-          --ignore-vuln PYSEC-2026-3813
-          --ignore-vuln PYSEC-2026-3814
-          --ignore-vuln PYSEC-2026-3815
+        run: pip-audit --skip-editable

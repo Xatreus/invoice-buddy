@@ -1,24 +1,32 @@
 import os
 
-from sqlalchemy import create_engine
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./invoice_buddy.db")
-_engine_options = {}
-if DATABASE_URL.startswith("sqlite"):
-    _engine_options["connect_args"] = {"check_same_thread": False}
-
-engine = create_engine(DATABASE_URL, **_engine_options)
+load_dotenv()
+url = make_url(os.getenv("DATABASE_URL", "postgresql://invoice@localhost:5432/invoice"))
+if url.get_backend_name() != "postgresql":
+    raise ValueError("Invoice Buddy requires PostgreSQL with the vector extension.")
+engine = create_engine(
+    url.set(drivername="postgresql+psycopg"), pool_pre_ping=True, hide_parameters=True
+)
 
 
 class Base(DeclarativeBase):
     pass
 
 
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 
 def init_db(db_engine=engine):
     from invoice_buddy import db_models  # noqa: F401
 
-    Base.metadata.create_all(bind=db_engine)
+    with db_engine.begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(11235813)"))
+        connection.execute(
+            text("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public")
+        )
+        Base.metadata.create_all(bind=connection)

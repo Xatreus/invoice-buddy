@@ -1,31 +1,11 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
 from invoice_buddy.anomaly_detection import (
     detect_invoice_anomalies,
 )
-from invoice_buddy.database import Base
+from invoice_buddy.database import SessionLocal as session_factory
 from invoice_buddy.db_models import InvoiceDB
-
-
-def create_test_session():
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    Base.metadata.create_all(engine)
-
-    session_factory = sessionmaker(
-        bind=engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    return session_factory()
 
 
 def create_invoice(
@@ -50,7 +30,7 @@ def create_invoice(
 
 
 def test_detect_large_invoice():
-    session = create_test_session()
+    session = session_factory()
 
     invoice = create_invoice(
         "ANOM-001",
@@ -73,7 +53,7 @@ def test_detect_large_invoice():
 
 
 def test_detect_vendor_outlier():
-    session = create_test_session()
+    session = session_factory()
 
     normal_invoice = create_invoice(
         "NORMAL-001",
@@ -115,7 +95,7 @@ def test_detect_vendor_outlier():
 
 
 def test_normal_invoice_has_no_anomalies():
-    session = create_test_session()
+    session = session_factory()
 
     invoice = create_invoice(
         "NORMAL-003",

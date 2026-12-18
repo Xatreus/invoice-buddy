@@ -34,7 +34,7 @@ def test_agent_returns_direct_answer(monkeypatch):
             self.chat = SimpleNamespace(completions=FakeCompletions())
 
     monkeypatch.setattr(
-        "invoice_buddy.agent.OpenAI",
+        "invoice_buddy.providers.OpenAI",
         FakeOpenAI,
     )
 
