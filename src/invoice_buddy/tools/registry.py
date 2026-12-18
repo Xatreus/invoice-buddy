@@ -9,6 +9,9 @@ from invoice_buddy.tools.analytics_tools import (
     total_spend_tool,
     vendor_invoice_history_tool,
 )
+from invoice_buddy.tools.anomaly_query_tools import (
+    list_unresolved_anomalies_tool,
+)
 from invoice_buddy.tools.anomaly_tools import (
     detect_anomalies_tool,
     monitor_invoices_tool,
@@ -20,19 +23,13 @@ from invoice_buddy.tools.invoice_tools import (
     search_invoices_by_vendor_text_tool,
     search_invoices_tool,
 )
+from invoice_buddy.tools.rag_tools import (
+    search_invoice_knowledge,
+)
 from invoice_buddy.tools.tool_registry import (
     ToolDefinition,
     ToolRegistry,
 )
-
-from invoice_buddy.tools.anomaly_query_tools import (
-    list_unresolved_anomalies_tool,
-)
-
-from invoice_buddy.tools.rag_tools import (
-    search_invoice_knowledge,
-)
-
 
 registry = ToolRegistry()
 

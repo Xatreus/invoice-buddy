@@ -7,6 +7,8 @@ from invoice_buddy.rag import (
 
 
 def test_index_invoice_text(monkeypatch, tmp_path: Path):
+    from unittest.mock import MagicMock
+
     fake_embeddings = [
         [1.0, 0.0, 0.0],
         [0.9, 0.1, 0.0],
@@ -32,6 +34,7 @@ def test_index_invoice_text(monkeypatch, tmp_path: Path):
         invoice_number="INV-001",
         vendor="AWS",
         text=text,
+        session=MagicMock(),
     )
 
     assert count == 1
@@ -57,7 +60,7 @@ def test_search_invoice_text(monkeypatch):
 
     monkeypatch.setattr(
         "invoice_buddy.rag.search_documents",
-        lambda query_embedding, n_results, where=None: fake_results,
+        lambda query_embedding, n_results, where=None, **kwargs: fake_results,
     )
 
     results = search_invoice_text(

@@ -1,7 +1,6 @@
 from invoice_buddy.agent import run_agent
 from invoice_buddy.database import SessionLocal, init_db
 
-
 init_db()
 
 
@@ -11,7 +10,7 @@ questions = [
     "How much have we spent with Global Tech Solutions?",
     "Show me our spending by vendor.",
     "Do I have any suspicious or unusual invoices?",
-    "Monitor all invoices for potential problems.",
+    "Estimate spending next month.",
 ]
 
 with SessionLocal() as session:

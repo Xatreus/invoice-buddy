@@ -1,35 +1,15 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from invoice_buddy.database import Base
+from invoice_buddy.database import SessionLocal as session_factory
 from invoice_buddy.db_models import InvoiceDB
 from invoice_buddy.tools.anomaly_tools import (
     detect_anomalies_tool,
 )
 
 
-def create_test_session():
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    Base.metadata.create_all(engine)
-
-    session_factory = sessionmaker(
-        bind=engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    return session_factory()
-
-
 def test_detect_anomalies_tool():
-    session = create_test_session()
+    session = session_factory()
 
     invoice = InvoiceDB(
         invoice_number="ANOM-TOOL-001",

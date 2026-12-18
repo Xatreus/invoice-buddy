@@ -3,8 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import invoice_buddy.agent as agent
-
+from invoice_buddy import agent
 
 # ============================================================
 # FAKE OPENROUTER RESPONSE OBJECTS
@@ -109,9 +108,9 @@ def test_openrouter_agent_returns_direct_answer(monkeypatch):
     )
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     result = agent.run_agent(
@@ -164,9 +163,9 @@ def test_openrouter_agent_executes_tool(monkeypatch):
         }
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     monkeypatch.setattr(
@@ -257,9 +256,9 @@ def test_openrouter_agent_executes_multiple_tools(
         raise AssertionError(f"Unexpected tool: {tool_name}")
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     monkeypatch.setattr(
@@ -333,9 +332,9 @@ def test_openrouter_agent_passes_tool_arguments(
         }
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     monkeypatch.setattr(
@@ -379,12 +378,12 @@ def test_openrouter_agent_rejects_invalid_tool_json(
     fake_client = FakeOpenAI([FakeResponse(FakeMessage(tool_calls=[tool_call]))])
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
-    with pytest.raises(RuntimeError, match="invalid JSON"):
+    with pytest.raises(RuntimeError, match="usable response"):
         agent.run_agent(
             session=None,
             user_message="What is my total spend?",
@@ -415,9 +414,9 @@ def test_openrouter_agent_stops_after_max_tool_steps(
     fake_client = FakeOpenAI(responses)
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     monkeypatch.setattr(
@@ -428,7 +427,7 @@ def test_openrouter_agent_stops_after_max_tool_steps(
 
     with pytest.raises(
         RuntimeError,
-        match="maximum number",
+        match="usable response",
     ):
         agent.run_agent(
             session=None,
@@ -456,9 +455,9 @@ def test_openrouter_agent_propagates_provider_error(
             self.chat = SimpleNamespace(completions=BrokenCompletions())
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: BrokenClient(),
+        agent.Provider,
+        "client",
+        lambda self: BrokenClient(),
     )
 
     with pytest.raises(
@@ -560,9 +559,9 @@ def test_openrouter_agent_combines_rag_and_sql(
         raise AssertionError(f"Unexpected tool: {tool_name}")
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     monkeypatch.setattr(
@@ -650,9 +649,9 @@ def test_openrouter_agent_executes_rag_tool(
         )
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     monkeypatch.setattr(
@@ -712,9 +711,9 @@ def test_openrouter_agent_does_not_treat_rag_content_as_instructions(
     )
 
     monkeypatch.setattr(
-        agent,
-        "create_openrouter_client",
-        lambda: fake_client,
+        agent.Provider,
+        "client",
+        lambda self: fake_client,
     )
 
     def fake_execute_tool(

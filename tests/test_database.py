@@ -1,9 +1,10 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import inspect, text
 
+from invoice_buddy.database import SessionLocal as session_factory
+from invoice_buddy.database import engine as test_engine
 from invoice_buddy.database import init_db
 from invoice_buddy.db_models import InvoiceDB, LineItemDB
 from invoice_buddy.repositories import (
@@ -18,25 +19,7 @@ from invoice_buddy.repositories import (
 )
 
 
-def create_test_database():
-    test_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    test_session_factory = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(test_engine)
-
-    return test_engine, test_session_factory
-
-
 def test_database_connection():
-    test_engine = create_engine("sqlite:///:memory:")
 
     with test_engine.connect() as connection:
         result = connection.execute(text("SELECT 1"))
@@ -47,7 +30,6 @@ def test_database_connection():
 
 
 def test_init_db_creates_tables():
-    test_engine = create_engine("sqlite:///:memory:")
 
     init_db(test_engine)
 
@@ -61,7 +43,6 @@ def test_init_db_creates_tables():
 
 
 def test_create_invoice():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -97,7 +78,6 @@ def test_create_invoice():
 
 
 def test_get_invoice():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -135,7 +115,6 @@ def test_get_invoice():
 
 
 def test_get_invoice_by_number():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -166,7 +145,6 @@ def test_get_invoice_by_number():
 
 
 def test_list_invoices():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -206,7 +184,6 @@ def test_list_invoices():
 
 
 def test_delete_invoice():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -236,7 +213,6 @@ def test_delete_invoice():
 
 
 def test_delete_nonexistent_invoice():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -250,7 +226,6 @@ def test_delete_nonexistent_invoice():
 
 
 def test_list_invoices_by_vendor():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -300,7 +275,6 @@ def test_list_invoices_by_vendor():
 
 
 def test_list_invoices_by_currency():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -338,7 +312,6 @@ def test_list_invoices_by_currency():
 
 
 def test_update_invoice():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:

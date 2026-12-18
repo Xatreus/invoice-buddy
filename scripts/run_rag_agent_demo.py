@@ -1,7 +1,6 @@
 from invoice_buddy.agent import run_agent
 from invoice_buddy.database import SessionLocal
 
-
 QUESTION = "What services or products are mentioned in the invoice document?"
 
 

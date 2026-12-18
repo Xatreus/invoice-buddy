@@ -1,31 +1,12 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from invoice_buddy.database import init_db
+from invoice_buddy.database import SessionLocal as session_factory
+from invoice_buddy.database import engine as test_engine
 from invoice_buddy.db_models import InvoiceDB
 from invoice_buddy.mappers import invoice_from_db, invoice_to_db
 from invoice_buddy.models import Invoice, LineItem
 from invoice_buddy.repositories import create_invoice
-
-
-def create_test_database():
-    test_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    test_session_factory = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(test_engine)
-
-    return test_engine, test_session_factory
 
 
 def test_invoice_to_db():
@@ -77,7 +58,6 @@ def test_invoice_from_db():
 
 
 def test_invoice_database_round_trip():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:

@@ -1,10 +1,8 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from invoice_buddy.database import init_db
+from invoice_buddy.database import SessionLocal as session_factory
+from invoice_buddy.database import engine as test_engine
 from invoice_buddy.db_models import InvoiceDB
 from invoice_buddy.repositories import create_invoice
 from invoice_buddy.tools.analytics_tools import (
@@ -20,23 +18,6 @@ from invoice_buddy.tools.invoice_tools import (
     get_invoice_tool,
     search_invoices_tool,
 )
-
-
-def create_test_database():
-    test_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    test_session_factory = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(test_engine)
-
-    return test_engine, test_session_factory
 
 
 def create_sample_invoice(session):
@@ -55,7 +36,6 @@ def create_sample_invoice(session):
 
 
 def test_get_invoice_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -77,7 +57,6 @@ def test_get_invoice_tool():
 
 
 def test_get_invoice_by_number_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -97,7 +76,6 @@ def test_get_invoice_by_number_tool():
 
 
 def test_search_invoices_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -117,7 +95,6 @@ def test_search_invoices_tool():
 
 
 def test_invoice_count_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -131,7 +108,6 @@ def test_invoice_count_tool():
 
 
 def test_total_spend_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -147,7 +123,6 @@ def test_total_spend_tool():
 
 
 def test_average_invoice_value_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -163,7 +138,6 @@ def test_average_invoice_value_tool():
 
 
 def test_largest_invoice_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -181,7 +155,6 @@ def test_largest_invoice_tool():
 
 
 def test_spend_by_vendor_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -197,7 +170,6 @@ def test_spend_by_vendor_tool():
 
 
 def test_spend_by_currency_tool():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:

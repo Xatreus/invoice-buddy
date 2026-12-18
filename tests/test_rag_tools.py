@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 from invoice_buddy.tools.rag_tools import (
     search_invoice_knowledge,
@@ -48,6 +49,7 @@ def test_search_invoice_knowledge_passes_result_count():
     mock_search.assert_called_once_with(
         query="late payment",
         n_results=3,
+        session=None,
     )
 
 
@@ -89,7 +91,7 @@ def test_search_invoice_knowledge_marks_results_as_untrusted(
 ):
     monkeypatch.setattr(
         "invoice_buddy.tools.rag_tools.search_invoice_text",
-        lambda query, n_results: [
+        lambda query, n_results, **kwargs: [
             {
                 "id": "INV-001-chunk-0",
                 "document": (

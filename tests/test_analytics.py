@@ -1,9 +1,6 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
 from invoice_buddy.analytics import (
     average_invoice_value,
     invoice_count,
@@ -15,30 +12,13 @@ from invoice_buddy.analytics import (
     total_spend,
     vendor_invoice_history,
 )
-from invoice_buddy.database import init_db
+from invoice_buddy.database import SessionLocal as session_factory
+from invoice_buddy.database import engine as test_engine
 from invoice_buddy.db_models import InvoiceDB
 from invoice_buddy.repositories import create_invoice
 
 
-def create_test_database():
-    test_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    test_session_factory = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(test_engine)
-
-    return test_engine, test_session_factory
-
-
 def test_invoice_count():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -73,7 +53,6 @@ def test_invoice_count():
 
 
 def test_total_spend():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -108,7 +87,6 @@ def test_total_spend():
 
 
 def test_average_invoice_value():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -143,7 +121,6 @@ def test_average_invoice_value():
 
 
 def test_average_invoice_value_with_no_invoices():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -155,7 +132,6 @@ def test_average_invoice_value_with_no_invoices():
 
 
 def test_largest_invoice():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -194,7 +170,6 @@ def test_largest_invoice():
 
 
 def test_invoice_count_with_no_invoices():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -206,7 +181,6 @@ def test_invoice_count_with_no_invoices():
 
 
 def test_total_spend_with_no_invoices():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -218,7 +192,6 @@ def test_total_spend_with_no_invoices():
 
 
 def test_spend_by_vendor():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -267,7 +240,6 @@ def test_spend_by_vendor():
 
 
 def test_spend_by_currency():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -305,7 +277,6 @@ def test_spend_by_currency():
 
 
 def test_invoices_between_dates():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -359,7 +330,6 @@ def test_invoices_between_dates():
 
 
 def test_overdue_invoices():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:
@@ -402,7 +372,6 @@ def test_overdue_invoices():
 
 
 def test_vendor_invoice_history():
-    test_engine, session_factory = create_test_database()
     session = session_factory()
 
     try:

@@ -87,9 +87,6 @@ def test_required_parameters_are_defined():
     assert tool.parameters["required"] == ["invoice_number"]
 
 
-from invoice_buddy.tools.registry import registry
-
-
 def test_rag_tool_is_registered():
     tool = registry.get("search_invoice_knowledge")
 

@@ -6,7 +6,7 @@ from invoice_buddy.models import Invoice, LineItem
 
 
 def extract_field(text: str, field_name: str) -> str:
-    pattern = rf"^{re.escape(field_name)}:\s*(.+)$"
+    pattern = rf"^{re.escape(field_name)}:[ \t]*(.+)$"
 
     match = re.search(
         pattern,
@@ -33,12 +33,11 @@ def extract_invoice_from_text(text: str) -> Invoice:
 
     invoice_date = date.fromisoformat(extract_field(text, "Invoice Date"))
 
-    due_date_text = extract_field(
-        text,
-        "Due Date",
+    due_date = (
+        date.fromisoformat(extract_field(text, "Due Date"))
+        if re.search(r"^Due Date:", text, re.MULTILINE)
+        else None
     )
-
-    due_date = date.fromisoformat(due_date_text)
 
     currency = extract_field(
         text,
@@ -53,6 +52,8 @@ def extract_invoice_from_text(text: str) -> Invoice:
 
     line_items = extract_line_items(text)
 
+    if len(line_items) != len(re.findall(r"^Item:", text, re.MULTILINE)):
+        raise ValueError("Incomplete line items.")
     return Invoice(
         invoice_number=invoice_number,
         vendor=vendor,

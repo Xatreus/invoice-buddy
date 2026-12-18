@@ -1,6 +1,6 @@
 import pytest
 
-import invoice_buddy.rag as rag
+from invoice_buddy import rag
 
 
 def test_search_invoice_text_returns_relevant_results(monkeypatch):
@@ -13,7 +13,7 @@ def test_search_invoice_text_returns_relevant_results(monkeypatch):
     monkeypatch.setattr(
         rag,
         "search_documents",
-        lambda query_embedding, n_results, where=None: [
+        lambda query_embedding, n_results, where=None, **kwargs: [
             {
                 "document": "AWS hosting charge",
                 "metadata": {
@@ -42,7 +42,7 @@ def test_search_invoice_text_filters_irrelevant_results(monkeypatch):
     monkeypatch.setattr(
         rag,
         "search_documents",
-        lambda query_embedding, n_results, where=None: [
+        lambda query_embedding, n_results, where=None, **kwargs: [
             {
                 "document": "Relevant invoice information",
                 "metadata": {
@@ -84,6 +84,7 @@ def test_search_invoice_text_filters_by_invoice_number(monkeypatch):
         query_embedding,
         n_results,
         where=None,
+        **kwargs,
     ):
         assert where == {
             "invoice_number": "INV-001",

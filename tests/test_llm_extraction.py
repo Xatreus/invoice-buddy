@@ -53,7 +53,7 @@ def test_extract_invoice_with_llm(monkeypatch):
             assert kwargs["model"] == "openrouter/free"
             assert kwargs["temperature"] == 0
             assert kwargs["response_format"] == {"type": "json_object"}
-            assert kwargs["max_tokens"] == 2000
+            assert kwargs["max_tokens"] == 4096
 
             messages = kwargs["messages"]
 
@@ -64,7 +64,7 @@ def test_extract_invoice_with_llm(monkeypatch):
 
             assert messages[1]["role"] == "user"
             assert messages[1]["content"] == (
-                "Invoice Number: LLM-001\nVendor: ACME Supplies"
+                "Invoice Number: LLM-001\nVendor: ACME Supplies\nTotal: 11,800.00"
             )
 
             return fake_response
@@ -82,11 +82,13 @@ def test_extract_invoice_with_llm(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "invoice_buddy.llm_extraction.OpenAI",
+        "invoice_buddy.providers.OpenAI",
         FakeOpenAI,
     )
 
-    result = extract_invoice_with_llm("Invoice Number: LLM-001\nVendor: ACME Supplies")
+    result = extract_invoice_with_llm(
+        "Invoice Number: LLM-001\nVendor: ACME Supplies\nTotal: 11,800.00"
+    )
 
     assert isinstance(result, Invoice)
 
@@ -116,11 +118,11 @@ def test_extract_invoice_with_llm(monkeypatch):
     assert len(result.line_items) == 2
 
     assert result.line_items[0].description == "Laptop"
-    assert result.line_items[0].quantity == Decimal("2")
+    assert result.line_items[0].quantity == Decimal(2)
     assert result.line_items[0].unit_price == Decimal("4000.00")
     assert result.line_items[0].amount == Decimal("8000.00")
 
     assert result.line_items[1].description == "Keyboard"
-    assert result.line_items[1].quantity == Decimal("2")
+    assert result.line_items[1].quantity == Decimal(2)
     assert result.line_items[1].unit_price == Decimal("1000.00")
     assert result.line_items[1].amount == Decimal("2000.00")

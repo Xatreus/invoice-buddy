@@ -1,33 +1,13 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
-from invoice_buddy.database import init_db
+from invoice_buddy.database import SessionLocal as session_factory
 from invoice_buddy.db_models import InvoiceDB
 from invoice_buddy.monitoring import monitor_invoices
 
 
-def create_test_session():
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    session_factory = sessionmaker(
-        bind=engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(engine)
-
-    return session_factory()
-
-
 def test_monitor_invoices_detects_large_invoice():
-    session = create_test_session()
+    session = session_factory()
 
     invoice = InvoiceDB(
         invoice_number="MONITOR-001",

@@ -3,10 +3,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from invoice_buddy.database import init_db
+from invoice_buddy.database import SessionLocal as session_factory
+from invoice_buddy.database import engine as test_engine
 from invoice_buddy.import_service import import_invoice_from_json
 from invoice_buddy.ingestion import load_invoice_from_json
 from invoice_buddy.repositories import get_invoice_by_number
@@ -59,19 +58,6 @@ def test_load_invoice_from_json_rejects_invalid_total(tmp_path):
 
 
 def test_import_invoice_from_json(tmp_path):
-    test_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-    )
-
-    session_factory = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    init_db(test_engine)
-
     session = session_factory()
 
     try:

@@ -1,16 +1,31 @@
 services:
-  invoice-buddy:
-    build: .
-    container_name: invoice-buddy
-    ports:
-      - "8000:8000"
-    env_file:
-      - .env
+  db:
+    image: pgvector/pgvector:pg17
     environment:
-      DATABASE_URL: sqlite:////app/data/invoice_buddy.db
+      POSTGRES_USER: invoice
+      POSTGRES_DB: invoice
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random database password in .env}
     volumes:
-      - invoice_data:/app/data
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoice -d invoice"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  invoice-buddy:
+    build:
+      context: .
+      dockerfile: dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://invoice:${POSTGRES_PASSWORD}@db:5432/invoice
+      INVOICE_BUDDY_API_KEY: ${INVOICE_BUDDY_API_KEY:?Set your workspace API key}
     restart: unless-stopped
 
 volumes:
-  invoice_data:
+  postgres_data:

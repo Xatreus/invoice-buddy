@@ -2,12 +2,11 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
-import fitz
-import invoice_buddy.security as security
+import pymupdf as fitz
 from fastapi.testclient import TestClient
 
+from invoice_buddy import security
 from invoice_buddy.api import app
-
 
 TEST_API_KEY = "test-api-key"
 
@@ -112,7 +111,7 @@ def test_upload_imports_invoice(monkeypatch):
         line_items=[
             SimpleNamespace(
                 description="Testing Service",
-                quantity=Decimal("1"),
+                quantity=Decimal(1),
                 unit_price=Decimal("100.00"),
                 amount=Decimal("100.00"),
             )
