@@ -15,6 +15,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
 from invoice_buddy.agent import answer_question
+from invoice_buddy.conversations import ConversationId, Conversations, Forget
 from invoice_buddy.database import SessionLocal, init_db
 from invoice_buddy.db_models import InvoiceChunk, InvoiceDB
 from invoice_buddy.mappers import invoice_from_db
@@ -62,6 +63,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 @asynccontextmanager
 async def lifespan(app):
     init_db()
+    app.state.chats = Conversations()
     yield
 
 
@@ -112,6 +114,8 @@ MAX_PAGE_SIZE = 100
 
 
 class QuestionRequest(BaseModel):
+    remember: bool = False
+    conversation_id: ConversationId | None = None
     model_config = ConfigDict(extra="forbid")
     year: int | None = Field(None, ge=1, le=9999)
     currency: str | None = Field(None, pattern="^[A-Z]{3}$")
@@ -207,21 +211,33 @@ def invoice_details(invoice_id: int, _: None = Depends(authenticate)):
         }
 
 
+@app.post("/ask/forget", status_code=204)
+def forget_chat(request: Forget, _: None = Depends(authenticate)):
+    app.state.chats.forget(request.conversation_id)
+
+
 @app.post("/ask")
 def ask_invoice_buddy(request: QuestionRequest, _: None = Depends(authenticate)):
     try:
         question = validate_question(request.question)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    filters = request.model_dump(
+        exclude={"question", "conversation_id", "remember"}, exclude_none=True
+    )
+    chats = app.state.chats
+    chat = chats.read(request.conversation_id, tuple(sorted(filters.items())))
     with SessionLocal() as session:
         try:
-            response = answer_question(
-                session,
-                question,
-                **request.model_dump(exclude={"question"}, exclude_none=True),
-            )
+            response = answer_question(session, question, chat=chat, **filters)
         except ProviderError as exc:
             raise HTTPException(503, str(exc)) from exc
+        if request.remember or chat.key:
+            response["conversation_id"] = (
+                chats.save(chat, question, response["answer"])
+                if response.get("provider")
+                else chat.key
+            )
         return encode({"question": question, **response})
 
 

@@ -51,7 +51,7 @@ CHAT_PROVIDERS=ollama,groq,openrouter
 
 Hosted quotas, eligible models, terms and data retention can change. Confirm availability for your account. Paid accounts may incur charges. Local inference needs your own hardware and appropriate model licenses. No free plan guarantees 500 requests in one window. The server skips missing hosted credentials, uses a 45-second client timeout and moves to the next configured provider on API failures or unusable outputs. Unsupported tool or JSON-mode requests can retry without the unsupported option. Exhausted provider routes return an error without exposing provider responses.
 
-**Privacy** — Extraction can send the entire extracted text to each provider in the extraction route. Chat can send the question, financial summaries, matching tools' results and page excerpts to each provider in the chat route. Only configure providers approved for that data. A free router may choose downstream providers. The API key grants access to a single shared workspace. There is no per-user or tenant isolation. Review access controls and provider retention before using confidential records. Never commit keys, real invoices or database files.
+**Privacy** — Extraction can send the entire extracted text to each provider in the extraction route. Chat can send the question, recent chat history, financial summaries, matching tools' results and page excerpts to each provider in the chat route. Only configure providers approved for that data. A free router may choose downstream providers. The API key grants access to a single shared workspace. There is no per-user or tenant isolation. Review access controls and provider retention before using confidential records. Never commit keys, real invoices or database files.
 
 ## How retrieval works
 
@@ -108,3 +108,11 @@ pip-audit --skip-editable
 The integration suite sends 500 generated PDFs through the upload handler, checks the full ledger, searches real embeddings, and verifies duplicate handling. Hosted model responses are mocked. No deployment job is configured.
 
 [MIT license](LICENSE).
+
+## Follow-up questions
+
+**Invoice chat** keeps up to four successful exchanges for the same workspace, year, currency and vendor filters. The application supplies the same recent context to each configured AI attempt, including backups. Earlier answers help interpret a question. Current sources remain authoritative. New imports and filter changes reset the dashboard chat. Current ledger and page evidence are retrieved again. Tool calls, failed outputs and intermediate results stay within their provider attempt. The workspace key is shared. Keep conversation IDs private.
+
+The web interface enables follow-ups automatically. Choose **New chat** to forget the current conversation. For `POST /ask`, add `"remember": true` to start and send the returned `conversation_id` with later questions. Omit both fields for an independent request. To forget, POST `{"conversation_id":"<id>"}` to `/ask/forget`. A missing, expired, out-of-scope or concurrently modified chat returns 409. Start fresh without the ID.
+
+History is kept in server memory, capped at 4,000 characters total with up to 600 per question and 900 per answer. It expires after 30 minutes of inactivity and can be evicted earlier under load. Restarting the process clears it. Use one worker or sticky sessions when using follow-ups. Any selected AI provider may receive prior questions and answers. Only enable providers approved for this data.

@@ -175,3 +175,38 @@ def test_500_pdf_workspace(client, db):
     match = search_invoice_text("Zephyr freight surcharge", session=db)[0]["metadata"]
     assert match["invoice_number"] == "REF-0417" and match["page"] == 2
     assert send(client, files[0]).status_code == 409
+
+
+def test_scoped_history_survives_failed_turn_and_provider_change(client, monkeypatch):
+    assert send(client, pdf("A-44")).is_success
+    calls = []
+
+    def create(**options):
+        import json
+
+        context = json.loads(options["messages"][1]["content"])
+        calls.append(context)
+        if len(calls) in (2, 3):
+            raise TimeoutError("private upstream exception")
+        return response("The vendor is Paper Mill.")
+
+    mock_provider(monkeypatch, create)
+    question = {"question": "Who billed us?", "currency": "USD", "remember": True}
+    key = client.post("/ask", json=question).json()["conversation_id"]
+    assert key and "history" not in calls[0]
+    follow = question | {"conversation_id": key, "question": "How much did they bill?"}
+    assert client.post("/ask", json=follow | {"currency": "GBP"}).status_code == 409
+    assert client.post("/ask", json=follow | {"year": 2025}).status_code == 409
+    assert client.post("/ask", json=follow | {"vendor": "Other"}).status_code == 409
+    assert client.post("/ask", json=follow).status_code == 503
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.setenv("CHAT_PROVIDERS", "openrouter,groq")
+    result = client.post("/ask", json=follow).json()
+    assert result["provider"] == "groq" and result["conversation_id"] == key
+    assert calls[1] == calls[2] == calls[3]
+    assert calls[3]["history"] == [
+        {"question": "Who billed us?", "answer": "The vendor is Paper Mill."}
+    ]
+    assert calls[3]["filters"] == {"currency": "USD"}
+    assert client.post("/ask/forget", json={"conversation_id": key}).status_code == 204
+    assert client.post("/ask", json=follow).status_code == 409
