@@ -58,7 +58,9 @@ let key = "",
   vendor = "",
   mode = "total",
   listVersion = 0,
-  reportVersion = 0;
+  reportVersion = 0,
+  chat = null,
+  chatVersion = 0;
 const money = (v, c = $("currency").value) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -152,6 +154,7 @@ $("all").onclick = () => navigate("invoices");
 $("year").onchange = $("currency").onchange = () => {
   offset = 0;
   vendor = "";
+  resetChat();
   refresh().catch(showError);
 };
 function selectOptions(id, items, initial) {
@@ -177,7 +180,7 @@ async function refresh() {
   $("scope").textContent = [
     $("currency").value,
     $("year").value || "All years",
-    "Each question is independent. Verify answers against the sources.",
+    "Chat providers receive up to four recent exchanges. Verify figures against the sources.",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -445,11 +448,24 @@ function bubble(text, cls = "") {
   $("conversation").append(el);
   return el;
 }
+function resetChat() {
+  ++chatVersion;
+  if (chat) api("/ask/forget", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ conversation_id: chat }),
+  }).catch(showError);
+  chat = null;
+  $("conversation").replaceChildren();
+  $("question").value = "";
+}
+$("new-chat").onclick = resetChat;
 $("ask").onsubmit = async (event) => {
   event.preventDefault();
   const question = $("question").value.trim();
   if (!question || $("question").disabled) return;
   const filters = params();
+  const version = chatVersion;
   $("conversation").querySelector(".intro")?.remove();
   $("question").value = "";
   $("question").disabled = $("ask").querySelector("button").disabled = true;
@@ -461,8 +477,10 @@ $("ask").onsubmit = async (event) => {
     const result = await api("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, ...filters }),
+      body: JSON.stringify({ question, ...filters, remember: true, conversation_id: chat }),
     });
+    if (version !== chatVersion) return;
+    chat = result.conversation_id || null;
     out.textContent = result.answer;
     const meta = document.createElement("small");
     meta.textContent = [
@@ -514,6 +532,7 @@ $("ask").onsubmit = async (event) => {
       out.append(sources);
     }
   } catch (err) {
+    if (version !== chatVersion) return;
     out.textContent = err.message;
     out.classList.add("error");
     $("question").value = question;
@@ -585,6 +604,7 @@ function progress() {
     : null;
   if (!active && dirty) {
     dirty = false;
+    resetChat();
     offset = 0;
     refresh().catch(showError);
   }
